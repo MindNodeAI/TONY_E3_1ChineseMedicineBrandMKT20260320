@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TONY楊老師漢方新生品牌行銷 AI 工具包</title>
+    
+    <!-- 1. 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 2. 引入 React 和 Babel -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- 3. 引入圖示庫 (Lucide Icons) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body { font-family: "Microsoft JhengHei", "PingFang TC", sans-serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes slideRight { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+        .animate-fadeIn { animation: fadeIn 0.2s ease-out; }
+        .animate-slideUp { animation: slideUp 0.3s ease-out; }
+        .animate-slideRight { animation: slideRight 0.3s ease-out; }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 20px; }
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-800">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // --- 輔助元件：處理圖示 ---
+        const Icon = ({ name, size = 16, className = "" }) => {
+            const iconRef = React.useRef(null);
+            React.useEffect(() => {
+                if (window.lucide && iconRef.current) {
+                    iconRef.current.innerHTML = `<i data-lucide="${name}"></i>`;
+                    window.lucide.createIcons({ root: iconRef.current });
+                    const svg = iconRef.current.querySelector('svg');
+                    if (svg) {
+                        svg.setAttribute('width', size);
+                        svg.setAttribute('height', size);
+                        if (className) svg.setAttribute('class', `lucide lucide-${name} ${className}`);
+                    }
+                }
+            }, [name, size, className]); 
+            return <span ref={iconRef} className="inline-flex items-center justify-center"></span>;
+        };
+
+        // --- 核心工具：JSON 淨化過濾器 ---
+        const cleanAndParseJSON = (rawString) => {
+            try {
+                return JSON.parse(rawString);
+            } catch (initialError) {
+                let cleaned = rawString;
+                const jsonMatch = cleaned.match(/[`]{3}(?:json)?\s*([\s\S]*?)\s*[`]{3}/i);
+                if (jsonMatch) {
+                    cleaned = jsonMatch[1];
+                } else {
+                    const startObj = cleaned.indexOf('{');
+                    const endObj = cleaned.lastIndexOf('}');
+                    const startArr = cleaned.indexOf('[');
+                    const endArr = cleaned.lastIndexOf(']');
+                    
+                    const isArray = startArr !== -1 && endArr !== -1 && (startObj === -1 || startArr < startObj);
+                    
+                    if (isArray) {
+                        cleaned = cleaned.substring(startArr, endArr + 1);
+                    } else if (startObj !== -1 && endObj !== -1) {
+                        cleaned = cleaned.substring(startObj, endObj + 1);
+                    }
+                }
+                
+                // 只移除極端控制字元，保留換行(\n)
+                cleaned = cleaned.replace(/[\x00-\x08\x0B-\x0C\x0E-\x1F]/g, '');
+                
+                try {
+                    return JSON.parse(cleaned);
+                } catch (e) {
+                    console.error("JSON 解析失敗的原始字串:", cleaned);
+                    throw new Error("AI 回傳的資料夾帶未跳脫的符號，請再點擊一次重試。");
+                }
+            }
+        };
+
+        // --- 關於視窗元件 ---
+        const AboutModal = ({ onClose }) => (
+            <div className="fixed inset-0 bg-stone-900/70 z-50 flex items-center justify-center p-4 animate-fadeIn backdrop-blur-sm" onClick={onClose}>
+                <div className="bg-white rounded-2xl max-w-lg w-full p-0 shadow-2xl relative overflow-hidden animate-slideUp" onClick={e => e.stopPropagation()}>
+                    <div className="h-28 bg-gradient-to-r from-stone-800 to-stone-700 relative">
+                        <button onClick={onClose} className="absolute top-4 right-4 text-white/70 hover:text-white transition-colors bg-black/20 hover:bg-black/40 rounded-full p-1 z-20">
+                            <Icon name="x" size={20} />
+                        </button>
+                    </div>
+                    <div className="px-8 pb-8 -mt-14 relative">
+                        <div className="flex justify-center mb-4">
+                            <div className="w-28 h-28 bg-white p-1.5 rounded-full shadow-lg z-10">
+                                <img 
+                                    src="https://i.postimg.cc/Y9NHgbfR/Gemini_Generated_Image_dn5aw3dn5aw3dn5a.png" 
+                                    alt="Tony 老師" 
+                                    className="w-full h-full rounded-full object-cover border border-stone-100" 
+                                />
+                            </div>
+                        </div>
+                        <div className="text-center mb-6">
+                            <h2 className="text-2xl font-bold text-stone-800">Tony 老師 (楊文澤)</h2>
+                            <p className="text-sm font-medium text-amber-700 mt-1">AI 導師 | 大學講師 | 數位行銷科技顧問</p>
+                        </div>
+                        <div className="grid grid-cols-3 gap-3 mb-6">
+                            <div className="flex flex-col items-center p-2 bg-stone-50 rounded-lg border border-stone-200"><Icon name="bot" size={20} className="text-stone-700 mb-1" /><span className="text-[10px] font-bold text-stone-800">AI 導師</span></div>
+                            <div className="flex flex-col items-center p-2 bg-stone-50 rounded-lg border border-stone-200"><Icon name="graduation-cap" size={20} className="text-stone-700 mb-1" /><span className="text-[10px] font-bold text-stone-800">大學講師</span></div>
+                            <div className="flex flex-col items-center p-2 bg-stone-50 rounded-lg border border-stone-200"><Icon name="trending-up" size={20} className="text-stone-700 mb-1" /><span className="text-[10px] font-bold text-stone-800">行銷顧問</span></div>
+                        </div>
+                        <div className="space-y-5 text-sm text-stone-600 leading-relaxed max-h-[35vh] overflow-y-auto pr-1 custom-scrollbar">
+                            <div className="bg-stone-50 p-5 rounded-xl border border-stone-100">
+                                <h3 className="font-bold text-stone-800 mb-3 flex items-center gap-2 text-base"><Icon name="user-check" size={18} className="text-amber-600"/> 關於講師</h3>
+                                <p className="mb-3 text-justify">楊文澤 (Tony) 老師身兼大學講師、資深數位行銷科技顧問與連續創業者。曾擔任上市公司發言人長達 14 年，深諳品牌溝通與商業運作之道。</p>
+                                <p className="text-justify">作為 AI 導師，Tony 老師致力於將「生成式 AI」與「行銷科技」深度結合，相信科技始終來自於人性。</p>
+                            </div>
+                            <div className="bg-stone-50 p-5 rounded-xl border border-stone-100">
+                                <h3 className="font-bold text-stone-800 mb-3 flex items-center gap-2 text-base"><Icon name="copyright" size={18} className="text-amber-600"/> 版權宣言</h3>
+                                <ul className="list-disc pl-4 space-y-2 text-stone-600">
+                                    <li>本工具包（TONY楊老師漢方新生品牌行銷 AI 工具包）之介面架構、提示詞邏輯與教學內容，皆為 Tony 老師原創規劃。</li>
+                                    <li>本工具僅供教學、學員練習與個人輔助使用。未經書面授權，請勿將其原始程式碼用於商業軟體開發或直接轉售。</li>
+                                </ul>
+                                <div className="mt-4 pt-3 border-t border-stone-200 text-center">
+                                    <p className="text-xs text-stone-400 font-mono">© 2026 TONY STUDIO. 本教材由 TONY STUDIO 楊文澤顧問設計. All Rights Reserved.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <button onClick={onClose} className="w-full mt-6 bg-stone-800 text-white py-3 rounded-xl font-bold hover:bg-stone-700 transition-all shadow-md active:scale-[0.98]">開始漢方新生實驗室</button>
+                    </div>
+                </div>
+            </div>
+        );
+
+        // --- 14家 旗艦 Pro 深度示範店家資料庫 ---
+        const EXAMPLES = {
+            chunYuan: { 
+                brandName: "春元行有限公司 (台北)", 
+                establishedYear: "1980年創立，大稻埕資深漢方盤商", 
+                productName: "全球道地藥材批發與高階乾貨貿易", 
+                features: "1. 位於台北大稻埕迪化街核心區，具備極強的採購優勢與供應鏈信譽。\n2. 專精於產地直採高品質中藥材，供應全台各級中醫診所與餐飲通路。\n3. 結合批發實力轉型零售，提供專業藥師把關的透明計價服務。", 
+                ingredients: "高麗蔘、野生洞燕、南北貨、檢驗合格道地藥材", 
+                targetAudience: "中醫院所負責人、連鎖餐飲採購、重視藥材純正度的資深養生家庭", 
+                occasion: "大宗原物料採購、年節海味乾貨送禮、日常藥師抓藥", 
+                priceSpec: "批發階梯報價，零售實價登錄", 
+                tone: "權威、專業、商譽至上、傳統底蘊", 
+                forbiddenWords: "療效誇大、化學硫燻、劣幣驅逐良幣", 
+                cta: "索取本季藥材產地報告，或親臨迪化街門市鑑賞" 
+            },
+            xinJiHe: { 
+                brandName: "新濟和中藥房 (台中)", 
+                establishedYear: "深耕台中逾40年，轉型漢方生活美學先鋒", 
+                productName: "節氣草本足浴包與漢方天然驅蚊神器", 
+                features: "1. 成功將傳統藥理生活化，研發出最適合現代都市人的減壓足浴包。\n2. 堅持不添加化學成分，全天然草本防蚊包是中部媽媽群組的口碑爆品。\n3. 實體零售結合街坊鄰居最信賴的健康諮詢服務。", 
+                ingredients: "獨家溫經通絡配方、艾草、石菖蒲、香茅、安心漢草", 
+                targetAudience: "注重天然成分的育兒家長、高壓久坐的上班族、熱愛戶外族群", 
+                occasion: "夏季防蚊驅蟲、冬季暖身放鬆、辦公室日常泡茶", 
+                priceSpec: "生活化平價好物：$50~$200 單品", 
+                tone: "清新、溫暖、日常化、活力創意", 
+                forbiddenWords: "傳統苦澀、昂貴買不起、艱澀難懂的醫理", 
+                cta: "體驗最天然的居家守護，立即加入 LINE 購買爆紅防蚊包" 
+            },
+            renHeTang: { 
+                brandName: "仁和堂蔘藥行 (彰化)", 
+                establishedYear: "彰化市區口碑傳承的老牌健康後盾", 
+                productName: "高品質地道藥材零售與客製調劑服務", 
+                features: "1. 彰化太平街知名老店，是在地鄉親代代相傳的健康信託站。\n2. 嚴格篩選 GMP 大廠與地道產區，確保每一帖藥的調理效果穩定。\n3. 秉持童叟無欺精神，將繁複的炮製工藝化為每一口安心。", 
+                ingredients: "道地名產藥材、傳統炮製中藥、現代 GMP 濃縮精華", 
+                targetAudience: "長期調理身體的在地居民、照顧家人健康的家庭主婦、尋找安心大廠產品的客群", 
+                occasion: "換季體質調理、冬令溫補燉包、長輩日常保健", 
+                priceSpec: "透明零售價格，客製化抓藥", 
+                tone: "穩健、親民、信賴感、誠實可靠", 
+                forbiddenWords: "誇大速效、廉價參差不齊、傳統迷信", 
+                cta: "帶著您的保溫瓶來聊聊體質，讓老藥師為您精準配藥" 
+            },
+            yiShouTang: { 
+                brandName: "億壽堂中藥房 (台南)", 
+                establishedYear: "府城文化核心區，傳承古法風味的老藥房", 
+                productName: "府城風味滷包系列與四季養生藥膳", 
+                features: "1. 融合台南深厚的飲食文化，研發出全台南最道地的「府城秘製滷包」。\n2. 堅持傳統手工炮製與慢火細烘，保留藥材最純淨的香氣與藥性。\n3. 不僅是藥房，更是台南餐桌風味的守護者。", 
+                ingredients: "獨門辛香料配方、安心中藥材、府城古法秘傳比例", 
+                targetAudience: "講究美食風味的台南居民、尋找地道伴手禮的觀光客、烹飪愛好者", 
+                occasion: "節氣燉肉滷味、家庭聚餐備料、台南特色伴手禮", 
+                priceSpec: "平價奢華：$50~$150 的料理好物", 
+                tone: "古早味、熱情、實在、職人匠心", 
+                forbiddenWords: "化學香精、連鎖廉價感、冷漠態度", 
+                cta: "傳承府城一甲子的好味道，來店帶走一帖億壽秘製滷包" 
+            },
+            huaNan: { 
+                brandName: "華南中藥房 (台南)", 
+                establishedYear: "府城社區裡的暖心老藥師", 
+                productName: "社區型健康諮詢與溫和日常抓藥", 
+                features: "1. 紮根社區一輩子，老闆娘與老闆記得每位鄰居的身體小毛病。\n2. 提供最溫柔的調理建議，是社區媽媽育兒與調養的智庫。\n3. 小而美，充滿人情味的互動，讓中藥房成為鄰里的療癒中心。", 
+                ingredients: "日常溫補燉包、潤喉茶飲、婦幼安心藥材", 
+                targetAudience: "周邊鄰里居民、追求溫和保健的銀髮族、社區家長", 
+                occasion: "小孩感冒後調養、日常解渴涼茶、換季補氣", 
+                priceSpec: "親民鄰里價：$100 起的溫馨保養", 
+                tone: "溫暖、親切、如家人般的信任、接地氣", 
+                forbiddenWords: "推銷、昂貴、商業化距離感", 
+                cta: "路過別忘了進來喝杯決明子茶，跟老闆聊聊近況" 
+            },
+            xinFu: { 
+                brandName: "信福蔘藥行 (新北)", 
+                establishedYear: "雙北區域研發型漢方品牌新秀", 
+                productName: "現代化即食漢方商品與企業專屬漢方客製", 
+                features: "1. 具備產品研發力，將傳統藥材開發成隨開即食的現代養生品。\n2. 鎖定高壓雙北生活圈，提供最高效率的體力與氣色補充方案。\n3. 批發兼零售，提供企業福委會最具質感的漢方禮盒方案。", 
+                ingredients: "高階蔘茸、獨家研發萃取技術、無毒檢驗安心源頭", 
+                targetAudience: "高效率生活追求者、雙北企業採購、現代都市女性", 
+                occasion: "辦公室提神補充、節慶商業送禮、大宗團體採購", 
+                priceSpec: "中高價位質感設計：$500~$2,500 禮盒", 
+                tone: "活力、創新、專業研發、現代洗鍊", 
+                forbiddenWords: "老舊緩慢、熬煮費時、無科學數據", 
+                cta: "查看本月最新研發的「即食補氣系列」，官網限定優惠中" 
+            },
+            quanJi: { 
+                brandName: "全記中藥房 (桃園)", 
+                establishedYear: "桃園在地深耕，專攻現代快節奏保養", 
+                productName: "免煮漢方茶包與 5 分鐘快煮藥膳包", 
+                features: "1. 針對桃園工業與住宅區的快節奏生活，重新定義「漢方快保養」。\n2. 研發冷泡/熱泡皆宜的專業漢方茶，取代含糖手搖飲。\n3. 嚴選安心藥材，解決雙薪家庭想補但沒時間的痛點。", 
+                ingredients: "上班族護眼草本、安神助眠配方、高效快煮燉包", 
+                targetAudience: "雙薪家庭主婦、長時間用眼的科技從業員、學生族群", 
+                occasion: "下班後的快速食補、熬夜加班後的茶飲、日常手搖飲替代", 
+                priceSpec: "親民便利組：$300~$600 盒裝茶包", 
+                tone: "便利、體貼、現代感、效率第一", 
+                forbiddenWords: "傳統煎煮、緩慢、苦口難入", 
+                cta: "下班太晚也能補！試試我們的 5 分鐘快煮包，健康不打折" 
+            },
+            deGuangTang: { 
+                brandName: "德光堂蔘藥行 (雲林)", 
+                establishedYear: "雲林農業重鎮的丸膏丹散炮製專家", 
+                productName: "傳統劑型手工客製與專業代煎包服務", 
+                features: "1. 傳承極少見的「丸、膏、丹、散」客製化技藝，提供最適合長期調養的劑型。\n2. 配備全自動高壓煎藥與真空包裝設備，幫雲林鄉親省去熬藥苦差事。\n3. 堅持「古法炮製」不偷工，發揮藥材最大潛力。", 
+                ingredients: "客製化調養配方、高品質古法炮製藥材、專業代煎服務", 
+                targetAudience: "慢性病調養患者、需要特定劑型（如膏方）的熟客、農忙無暇煎藥者", 
+                occasion: "冬令膏方大補、長期體質改造工程、日常隨身藥丸", 
+                priceSpec: "專業計費、價值領先：代煎服務 $50 起/帖", 
+                tone: "專業、匠心、傳統守護者、解決方案導向", 
+                forbiddenWords: "大量生產、不衛生、標示不明", 
+                cta: "讓專業老藥師為您操刀「客製膏方」，給身體最好的長期照顧" 
+            },
+            jiuDai: { 
+                brandName: "久代貿易有限公司 (雲林)", 
+                establishedYear: "中台灣具備規模的中藥原物料盤商", 
+                productName: "大宗原裝中藥材與科學中藥 B2B 供應", 
+                features: "1. 專營中藥材進出口貿易，具備強大的上游議價實力與品質掌控權。\n2. 供應全台各大 GMP 藥廠科學中藥粉，品項最齊全的物流中心。\n3. 以雲林為基地，建立中南部中醫院所與藥房最堅強的庫存後盾。", 
+                ingredients: "原裝中藥材、濃縮科學中藥粉、生技原料", 
+                targetAudience: "中醫診所醫師、各縣市藥房負責人、生技製藥工廠", 
+                occasion: "診所常備用藥進貨、藥房季節性備貨、新研發原物料採購", 
+                priceSpec: "B2B 大宗報價，盤商專屬利潤空間", 
+                tone: "穩定、規模、企業化、效率鏈結", 
+                forbiddenWords: "零售廣告、誇大、無檢驗報告", 
+                cta: "歡迎醫療同業索取最新庫存清單與批發報價單" 
+            },
+            tongDe: { 
+                brandName: "同德藥行 (台南)", 
+                establishedYear: "結合府城走讀與漢方文化的文創藥行", 
+                productName: "府城漢方走讀體驗課程與文創漢方伴手禮", 
+                features: "1. 首創「中藥房裡的文化沙龍」，讓學員在老宅中認識漢方美學。\n2. 推廣府城走讀，將歷史、建築與中藥知識揉合進城市旅遊體驗。\n3. 成功將傳統中藥設計成具備台南故事感的時尚文創禮品。", 
+                ingredients: "故事性漢方產品、走讀導覽服務、高質感文創包裝", 
+                targetAudience: "文化深度旅遊者、文青族群、尋求質感禮品的觀光客", 
+                occasion: "台南週末文化小旅行、選購特色文創禮物、企業包場文化體驗", 
+                priceSpec: "文化加值：體驗課 $500 起，文創品 $200~$800", 
+                tone: "知性、雅致、故事性、旅遊美學", 
+                forbiddenWords: "無聊說教、老派陳舊、強迫銷售", 
+                cta: "報名本季「府城漢方香料走讀」，開啟您的五感之旅" 
+            },
+            weiYuan: { 
+                brandName: "惟元國際藥業有限公司 (高雄)", 
+                establishedYear: "2022績優中藥商，貴重漢方進口與品牌權威", 
+                productName: "燕窩人蔘貴重藥材進口與自有品牌漢方飲", 
+                features: "1. 專精燕窩、冬蟲夏草等貴重藥材的「合法進口與嚴格鑑定」，品質公信力極高。\n2. 成功運作自有子品牌，透過科學化數據與透明標示打入現代電商通路。\n3. 擁有千萬產品責任險，打造國際級的漢方企業形象。", 
+                ingredients: "頂級印尼燕窩、西藏冬蟲夏草、自有研發即開即飲漢方", 
+                targetAudience: "對品質要求極高的高端消費者、尋找頂級送禮的企業主、注重食品安全的現代養生家", 
+                occasion: "豪門壽宴送禮、產後坐月子頂級保養、高端企業貴賓贈禮", 
+                priceSpec: "高端奢華：貴重藥材 $5,000 起跳至數萬", 
+                tone: "國際化、尊崇、絕對安全、企業化經營", 
+                forbiddenWords: "廉價路邊攤感、標示不清、來源不明", 
+                cta: "探索本年度「頂級燕窩」最新檢驗報告，並享尊榮宅配服務" 
+            },
+            shaoLin: { 
+                brandName: "少林中藥房 (花蓮)", 
+                establishedYear: "花蓮後山武醫雙修的特色健康據點", 
+                productName: "中藥配方、跌打損傷貼布與國術整復服務", 
+                features: "1. 結合傳統武醫文化，提供「外敷整復、內服調理」的獨家一站式服務。\n2. 針對花蓮在地勞動者與運動受傷族群，研發出滲透力極強的舒筋貼布。\n3. 將代理的優質周邊商品與整復服務結合，打造後山最強復健門戶。", 
+                ingredients: "獨家活血舒筋貼布、跌打損傷藥酒、傳統整復手法、代理健康品", 
+                targetAudience: "筋骨痠痛患者、運動受傷群眾、花蓮在地勞動者", 
+                occasion: "勞動後肌肉放鬆、急性扭傷復健、長期姿勢不正確整復", 
+                priceSpec: "服務導向：整復課程 $300 起，周邊藥品實惠", 
+                tone: "強健、武醫傳承、可靠、解決痛點", 
+                forbiddenWords: "嬌柔感、速效減肥、無效宣稱", 
+                cta: "筋骨卡卡嗎？來一趟少林中藥房，內外雙管齊下幫您找回靈活力" 
+            },
+            chengTai: { 
+                brandName: "橙泰蔘藥行 (台中)", 
+                establishedYear: "台中推廣中藥生活化的沈浸式手作先鋒", 
+                productName: "漢方單品批發與全齡手作體驗課程 (紫草膏/香包)", 
+                features: "1. 不只賣藥材，更賣「親子共創回憶」。透過手作膏方，讓中藥香氣走入家庭。\n2. 定期舉辦節氣主題課程，讓冷冰冰的藥材轉化為有溫度的生活美學單品。\n3. 批發兼零售，提供手作課程所需的最高品質、安心無毒藥草原料。", 
+                ingredients: "DIY 手作包原料、天然植物油脂、高品質原裝藥草", 
+                targetAudience: "注重親子教育的家長、DIY 狂熱者、文教機構採購人員", 
+                occasion: "週末親子休閒活動、自製天然防護用品、節慶主題手作", 
+                priceSpec: "體驗經濟：手作課程 $350~$800/人", 
+                tone: "趣味、教育性、沈浸感、美學質感", 
+                forbiddenWords: "枯燥死板、不透明收費、化學香精", 
+                cta: "本週末「天然漢方紫草膏」手作課尚有餘位，立即搶位報名" 
+            },
+            hongTai: { 
+                brandName: "宏泰中藥行 (彰化)", 
+                establishedYear: "彰化致力於「漢方現代化」的視覺先驅", 
+                productName: "時尚漢方禮盒與全方位中藥批發服務", 
+                features: "1. 徹底顛覆老藥房形象，將產品包裝提升至精品等級，讓中藥成為禮物新寵。\n2. 跨足批發與零售，為中小型診所提供具備品牌競爭力的現代產品方案。\n3. 擅長將傳統湯劑轉化為好攜帶、好沖泡的現代便利劑型。", 
+                ingredients: "時尚包裝漢方茶、科學精華、嚴選優質藥材", 
+                targetAudience: "追求質感的年輕世代、需要大氣禮品的商務人士、在地批發客戶", 
+                occasion: "日常保養送禮、節慶商務贈禮、診所產品升級", 
+                priceSpec: "品牌溢價：質感禮盒 $800~$2,000", 
+                tone: "時尚、質感、創新、進化的信賴感", 
+                forbiddenWords: "俗氣老派、與時代脫節、苦澀印象", 
+                cta: "預覽本季「時尚養生禮盒」設計，讓健康成為最棒的禮物" 
+            }
+        };
+
+        const EMPTY_DATA = {
+            brandName: "", establishedYear: "", productName: "", features: "", ingredients: "",
+            targetAudience: "", occasion: "", priceSpec: "", tone: "", forbiddenWords: "", cta: ""
+        };
+
+        const DEFAULT_MODULES = [
+            {
+                id: 'A', title: '核心模組：信任與底蘊', description: '建立品牌基石', iconName: 'layout',
+                tasks: [
+                    { id: 'story', title: '品牌故事三部曲', iconName: 'book-open' },
+                    { id: 'pos', title: '品牌一句話定位', iconName: 'user' },
+                    { id: 'social', title: '社群貼文三格式', iconName: 'share-2' },
+                ]
+            },
+            {
+                id: 'B', title: '進階模組：視覺與影響力', description: '擴大品牌接觸點', iconName: 'video',
+                tasks: [
+                    { id: 'script', title: 'Sora 2 短影音(15秒)', iconName: 'video' },
+                    { id: 'packaging', title: '漢方包裝視覺設計', iconName: 'package' },
+                    { id: 'promo', title: '促購與活動案設計', iconName: 'sparkles' },
+                ]
+            },
+            {
+                id: 'C', title: '落地模組：私域與助手', description: '建立自動化轉化流程', iconName: 'settings',
+                tasks: [
+                    { id: 'push', title: 'LINE 分眾推播策略', iconName: 'send' },
+                    { id: 'faq', title: '官方帳號客服助手', iconName: 'message-circle' },
+                    { id: 'workflow', title: 'AI 工作流程建立', iconName: 'settings' },
+                ]
+            }
+        ];
+
+        const App = () => {
+            const [modules, setModules] = React.useState(DEFAULT_MODULES);
+            const [activeModuleId, setActiveModuleId] = React.useState('A');
+            const [activeTaskId, setActiveTaskId] = React.useState('story');
+            
+            // API Key 持久化與持久狀態讀取
+            const [apiKey, setApiKey] = React.useState(() => localStorage.getItem('gemini_api_key') || '');
+            
+            const [currentId, setCurrentId] = React.useState(() => {
+                try { return JSON.parse(localStorage.getItem('tony_tcm_current_draft'))?.id || null; } catch (e) { return null; }
+            });
+
+            const [formData, setFormData] = React.useState(() => {
+                try { return JSON.parse(localStorage.getItem('tony_tcm_current_draft'))?.data || EMPTY_DATA; } catch (e) { return EMPTY_DATA; }
+            });
+
+            const [database, setDatabase] = React.useState(() => {
+                try { return JSON.parse(localStorage.getItem('tony_tcm_database')) || []; } catch (e) { return []; }
+            });
+
+            const [showSetup, setShowSetup] = React.useState(true);
+            const [isCopied, setIsCopied] = React.useState(false);
+            const [showAbout, setShowAbout] = React.useState(false);
+            const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
+            const [searchName, setSearchName] = React.useState('');
+            const [searchAddress, setSearchAddress] = React.useState('');
+            const [isSearching, setIsSearching] = React.useState(false);
+            const [isGeneratingModules, setIsGeneratingModules] = React.useState(false);
+            const [searchError, setSearchError] = React.useState('');
+            const [moduleGenError, setModuleGenError] = React.useState('');
+
+            const activeModule = React.useMemo(() => modules?.find(m => m.id === activeModuleId) || modules[0], [modules, activeModuleId]);
+            const activeTask = React.useMemo(() => activeModule?.tasks?.find(t => t.id === activeTaskId) || activeModule?.tasks?.[0], [activeModule, activeTaskId]);
+
+            React.useEffect(() => {
+                localStorage.setItem('tony_tcm_current_draft', JSON.stringify({ data: formData, id: currentId }));
+            }, [formData, currentId]);
+
+            const handleApiKeyChange = (e) => {
+                const val = e.target.value;
+                setApiKey(val);
+                localStorage.setItem('gemini_api_key', val);
+            };
+
+            const fillExample = (type) => {
+                setFormData(EXAMPLES[type]);
+                setCurrentId(null);
+                setModules(DEFAULT_MODULES);
+                setActiveModuleId('A');
+                setActiveTaskId('story');
+            };
+
+            const saveToDatabase = (isNew = false) => {
+                if (!formData.brandName) return;
+                setDatabase(prev => {
+                    let updated;
+                    const newId = Date.now();
+                    if (currentId && !isNew) {
+                        updated = prev.map(item => item.id === currentId ? { ...formData, id: currentId } : item);
+                    } else {
+                        updated = [{ ...formData, id: newId }, ...prev];
+                        setCurrentId(newId);
+                    }
+                    localStorage.setItem('tony_tcm_database', JSON.stringify(updated));
+                    return updated;
+                });
+                setShowSetup(false);
+            };
+
+            // ✨ 專業 AI 聯網採集：強化 Grounding 與 JSON 提取 (修正過度解釋的問題)
+            const handleAiAutoFill = async () => {
+                if (!apiKey) { setSearchError('請先輸入您的 Gemini API Key！'); return; }
+                if (!searchName) { setSearchError('請輸入品牌或店家名稱'); return; }
+                setIsSearching(true);
+                setSearchError('');
+                try {
+                    // ✨ 修改 Prompt：強制 AI 在找不到資料時必須專業推演，絕對禁止解釋與道歉
+                    const prompt = `你是頂尖品牌數據顧問。任務：深度聯網搜尋「${searchName}」（地點：${searchAddress}）。
+【資料採集與推演規範】：
+1. 優先使用搜尋到的真實官網與地圖評論。
+2. 若查無此店或資訊不足，【絕對禁止】回覆「找不到資料」、「無法根據您提供的...」或任何道歉解釋！請直接根據店名、地點與中藥產業特性，發揮顧問專業，推演並生成一份最合理、具備高質感的商業設定。
+【JSON 嚴格輸出規範】：
+1. 必須只輸出為 Markdown 的 JSON 程式碼區塊 (JSON Object)，不要有任何前言或後語。
+2. JSON 內所有的 Value 字串【絕對禁止】使用雙引號 (")，若需強調或引用請一律改用單引號 (')。
+3. Value 內若需分段，請輸出跳脫字元「\\n」，禁止使用真實換行。
+JSON 格式要求(11個Key)：brandName, establishedYear, productName, features(3項真實或推演賣點), ingredients, targetAudience, occasion, priceSpec, tone, forbiddenWords, cta。`;
+
+                    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent?key=${apiKey}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: prompt }] }],
+                            tools: [{ "google_search": {} }]
+                        })
+                    });
+
+                    if (!response.ok) throw new Error(`API 拒絕 (${response.status})`);
+                    const data = await response.json();
+                    const textResultRaw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!textResultRaw) throw new Error('AI 未回傳內容。');
+
+                    const parsedData = cleanAndParseJSON(textResultRaw);
+                    setFormData(prev => ({ ...prev, ...parsedData }));
+                } catch (err) {
+                    setSearchError(`採集失敗：${err.message}`);
+                } finally {
+                    setIsSearching(false);
+                }
+            };
+
+            // ✨ AI 智能客製化模組生成：重啟頂級 Structured Outputs 確保 100% 穩定
+            const generateCustomModules = async () => {
+                if (!apiKey) { setModuleGenError('請先輸入 API Key！'); return; }
+                if (!formData.brandName) { setModuleGenError('請先載入店家資料！'); return; }
+                setIsGeneratingModules(true);
+                setModuleGenError('');
+                try {
+                    const prompt = `你現在是品牌行銷長。根據店家：${JSON.stringify(formData)}，打造 3 個模組 (A, B, C) 的 AI 任務清單。
+必須包含：1.品牌故事、2.社群貼文、3.包裝設計、4.Sora 2 短影音(15秒)、5.官方帳號客服/分眾。
+針對每個任務給出實戰 promptInstruction。`;
+
+                    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent?key=${apiKey}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ 
+                            contents: [{ parts: [{ text: prompt }] }],
+                            // ✨ 核心修復：因為此功能「沒有使用聯網搜尋」，我們能安全地重啟最高級別的 Schema，保證 AI 輸出的 JSON 絕對合法不崩潰！
+                            generationConfig: { 
+                                responseMimeType: "application/json",
+                                responseSchema: {
+                                    type: "ARRAY",
+                                    items: {
+                                        type: "OBJECT",
+                                        properties: {
+                                            id: { type: "STRING" },
+                                            title: { type: "STRING" },
+                                            description: { type: "STRING" },
+                                            iconName: { type: "STRING", description: "例如: layout, video, settings" },
+                                            tasks: {
+                                                type: "ARRAY",
+                                                items: {
+                                                    type: "OBJECT",
+                                                    properties: {
+                                                        id: { type: "STRING" },
+                                                        title: { type: "STRING" },
+                                                        iconName: { type: "STRING", description: "例如: book-open, share-2, sparkles, message-circle, send, video, package, image, music" },
+                                                        promptInstruction: { type: "STRING", description: "AI 實戰提示詞指令，如有換行請用 \\n" }
+                                                    },
+                                                    required: ["id", "title", "iconName", "promptInstruction"]
+                                                }
+                                            }
+                                        },
+                                        required: ["id", "title", "description", "iconName", "tasks"]
+                                    }
+                                }
+                            }
+                        })
+                    });
+
+                    if (!response.ok) throw new Error('API 請求失敗。');
+                    const data = await response.json();
+                    const textResultRaw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!textResultRaw) throw new Error('無法讀取 AI 回傳內容');
+
+                    // 由於使用了 Schema，這裡直接 Parse 就會成功，完全不需要正則過濾
+                    const customMods = JSON.parse(textResultRaw);
+                    
+                    if(Array.isArray(customMods) && customMods.length > 0) {
+                        setModules(customMods);
+                        setActiveModuleId(customMods[0].id);
+                        setActiveTaskId(customMods[0].tasks?.[0]?.id || 'story');
+                        setIsMobileMenuOpen(false);
+                    } else {
+                        throw new Error('AI 回傳的模組陣列為空');
+                    }
+                } catch (err) {
+                    setModuleGenError(`生成失敗：${err.message}`);
+                } finally {
+                    setIsGeneratingModules(false);
+                }
+            };
+
+            const SidebarContent = () => (
+                <div className="p-4 flex flex-col h-full bg-white text-stone-800">
+                    <h3 className="text-xs font-bold text-stone-400 uppercase tracking-wider mb-4">漢方行銷課程地圖</h3>
+                    <div className="mb-6 p-4 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-xl shadow-sm">
+                        <p className="text-xs text-amber-900 font-bold mb-2">不想用公版任務？</p>
+                        <button 
+                            onClick={generateCustomModules}
+                            disabled={isGeneratingModules || !formData.brandName}
+                            className={`w-full py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${!formData.brandName ? 'bg-stone-200 text-stone-400 cursor-not-allowed' : 'bg-amber-600 hover:bg-amber-700 text-white shadow-md active:scale-95'}`}
+                        >
+                            {isGeneratingModules ? <Icon name="loader" className="animate-spin" size={14} /> : <Icon name="sparkles" size={14} />}
+                            <span>{isGeneratingModules ? 'AI 腦力激盪中...' : 'AI 智能客製化模組'}</span>
+                        </button>
+                        {moduleGenError && <p className="text-[10px] text-red-600 mt-2 font-bold">{moduleGenError}</p>}
+                    </div>
+                    <div className="space-y-6 flex-1 overflow-y-auto pr-1 custom-scrollbar">
+                        {(modules || []).map((module, mIdx) => (
+                            <div key={`module-${module.id || mIdx}`} className="relative">
+                                <div className={`flex items-center gap-2 mb-2 ${activeModuleId === module.id ? 'text-amber-700' : 'text-stone-600'}`}>
+                                    <Icon name={module.iconName || 'layout'} size={18} />
+                                    <span className="font-bold text-sm leading-tight">{module.title || "模組"}</span>
+                                </div>
+                                <div className="ml-2 pl-4 border-l-2 border-stone-100 space-y-1">
+                                    {(module.tasks || []).map((task, tIdx) => (
+                                        <button
+                                            key={`task-${module.id || mIdx}-${task.id || tIdx}`}
+                                            onClick={() => { setActiveModuleId(module.id); setActiveTaskId(task.id); setShowSetup(false); setIsMobileMenuOpen(false); }}
+                                            className={`w-full text-left px-3 py-2 rounded-md text-sm flex items-center gap-2 transition-all ${activeTaskId === task.id && activeModuleId === module.id ? 'bg-amber-50 text-amber-800 font-bold border-r-2 border-amber-600' : 'text-stone-500 hover:bg-stone-100'}`}
+                                        >
+                                            <Icon name={task.iconName || 'file-text'} size={14} className="flex-shrink-0" />
+                                            <span className="truncate">{task.title || "任務"}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+
+            // --- 核心邏輯：生成 Prompt ---
+            const generatePromptContent = (task, data) => {
+                if (!task || !data) return "";
+                
+                let languageRequirement = '【語言要求】：產出社群內容、故事、文案請提供「繁體中文」與「英文」雙語。如果是 AI 提示詞則提供英文指令與中文翻譯。';
+
+                const baseContext = `你現在是專業的品牌行銷策略顧問，專精於漢方中藥產業轉型。
+【漢方品牌資訊】
+品牌：${data.brandName || '(未填寫)'}
+背景：${data.establishedYear || '(未填寫)'}
+產品：${data.productName || '(未填寫)'}
+賣點：${data.features || '(未填寫)'}
+藥材/工藝：${data.ingredients || '(未填寫)'}
+受眾：${data.targetAudience || '(未填寫)'}
+調理時機/情境：${data.occasion || '(未填寫)'}
+價格與方案：${data.priceSpec || '(未填寫)'}
+品牌語氣：${data.tone || '(未填寫)'}
+禁語：${data.forbiddenWords || '(無)'}
+行動呼籲：${data.cta || '(未填寫)'}
+
+${languageRequirement}`;
+
+                if (task.promptInstruction) {
+                    let instruction = task.promptInstruction;
+                    if (/繪圖|圖片|海報|包裝/.test(instruction)) {
+                        instruction += '\n\n* 【TONY老師特別要求 - 視覺】：若需提供 AI 繪圖提示詞 (Midjourney等)，請務必在英文指令中加入 "transparent background style" 或 "clean white background"，並指定高質感的材質光影。';
+                    }
+                    if (/Sora|影音|影片|動態/.test(instruction)) {
+                        instruction += '\n\n* 【TONY老師特別要求 - 影音】：請以「Sora 2」為工具，設計【15秒】短影音腳本。畫面描述必須「簡單、直接、好理解」，前3秒抓住眼球，15秒內清晰呈現痛點與解方。';
+                    }
+                    return `${baseContext}\n\n【任務指令】：\n${instruction}`;
+                }
+
+                switch (task.id) {
+                    case 'story': return `${baseContext}\n\n【任務目標】：請撰寫三個版本的「中藥行品牌故事 (Brand Storytelling)」。1.傳承版、2.痛點解決版、3.節氣哲學版。每段約300字並附雙語。`;
+                    case 'pos': return `${baseContext}\n\n【任務目標】：請為這家中藥行撰寫「一句話品牌定位」與「電梯簡報」。提供 3 個切角：1.歷史傳承、2.現代便利、3.漢方美學。`;
+                    case 'social': return `${baseContext}\n\n【任務目標】：撰寫適合 IG 與 FB 的貼文(需雙語)，並設計 AI 繪圖提示詞 (需含 transparent background style)。`;
+                    case 'script': return `${baseContext}\n\n【任務目標】：設計 Sora 2 短影音腳本。長度固定【15秒】，要求畫面描述「簡單、直接、好理解」。`;
+                    case 'packaging': return `${baseContext}\n\n【任務目標】：設計 3 種風格的包裝設計 AI 繪圖提示詞，必須包含 "transparent background style"。`;
+                    case 'push': return `${baseContext}\n\n【任務目標】：規劃 LINE 分眾推播策略，針對不同受眾標籤各寫一則短文案。`;
+                    case 'faq': return `${baseContext}\n\n【任務目標】：設計官方帳號客服助理 Q&A，預判 5 個真實痛點，給予具品牌溫度的自動回覆。`;
+                    case 'workflow': return `${baseContext}\n\n【任務目標】：建立 AI 行銷 SOP，規劃每週三天任務並標示 AI 工具。`;
+                    case 'promo': return `${baseContext}\n\n【任務目標】：設計三組促購文案：節氣限定、健康組合、加價購方案。`;
+                    case 'image': return `${baseContext}\n\n【任務目標】：請設計 3 款社群與海報的 AI 繪圖提示詞 (含 Negative Space 留白)。指令需含 transparent background style。`;
+                    case 'music': return `${baseContext}\n\n【任務目標】：請設計 3 款 Suno AI 音樂提示詞。1.空間背景音(Lo-fi+國樂)、2.品牌Jingle、3.漢方主打歌。`;
+                    case 'calendar': return `${baseContext}\n\n【任務目標】：請規劃一份「一個月的社群內容日曆」，配速為 70% 價值內容 + 30% 銷售內容，並設定相關 KPI。`;
+                    default: return `${baseContext}\n\n【任務目標】：根據資料生成${task.title}的相關素材。`;
+                }
+            };
+            
+            const generatedPrompt = React.useMemo(() => {
+                return activeTask ? generatePromptContent(activeTask, formData) : '';
+            }, [activeTask, formData]);
+
+            const handleCopy = () => {
+                const textArea = document.createElement("textarea");
+                textArea.value = generatedPrompt;
+                textArea.style.position = 'fixed';
+                textArea.style.opacity = '0';
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                if (document.execCommand('copy')) {
+                    setIsCopied(true);
+                    setTimeout(() => setIsCopied(false), 2000);
+                }
+                document.body.removeChild(textArea);
+            };
+
+            const getCoachTipText = (taskId, customModules) => {
+                if (customModules && customModules !== DEFAULT_MODULES) {
+                    return '這是 AI 依據您的商業模式量身打造的專屬任務！TONY老師要求的「短影音、包裝、品牌故事、LINE分眾、Suno音樂」都已經融入指令中了。請點擊右方複製。';
+                }
+                const tips = {
+                    'story': '成立時間是建立信任的核武。記得將幾代人的堅持轉化為安心感。',
+                    'social': '社群貼文要懂得說人話。不要只講藥理，要講「生活」。',
+                    'script': 'Sora 2 影片只有 15 秒！前 3 秒如果沒有視覺鉤子，觀眾就會滑走。要求 AI 寫得越簡單、越直接越好！',
+                    'packaging': '包裝決定了產品的客單價。用 AI 生成高質感的包裝靈感後，可以直接丟給設計師排版。',
+                    'music': 'Suno 的秘訣在於「風格標籤 (Tags)」。中藥行可以嘗試輸入 "Lo-fi Hip Hop with traditional Chinese instruments, relaxing, healing" 來製作店內背景音。'
+                };
+                return tips[taskId] || '跟著 TONY 老師的步驟填寫，AI 會成為你最好的行銷助理！';
+            };
+
+            return (
+                <div className="flex flex-col h-screen bg-stone-50 font-sans text-stone-800">
+                    <header className="bg-black border-b border-stone-800 px-4 md:px-6 py-4 flex justify-between items-center shadow-sm z-50 relative text-white">
+                        <div className="flex items-center gap-2 md:gap-3">
+                            <button onClick={() => setIsMobileMenuOpen(true)} className="md:hidden p-2 text-white/70 hover:bg-white/10 rounded-full transition-colors"><Icon name="menu" size={24} /></button>
+                            <img src="https://i.postimg.cc/fW5nYW5Q/2.png" alt="Logo" className="h-10 md:h-12 w-auto object-contain brightness-100" />
+                            <div>
+                                <h1 className="text-lg md:text-xl font-bold">TONY楊老師漢方新生品牌行銷 AI 工具包</h1>
+                                <p className="text-xs text-stone-400 hidden sm:block">旗艦級 Pro 模型驅動：精準聯網採集與商業推演</p>
+                            </div>
+                        </div>
+                        <div className="flex gap-2">
+                            <button onClick={() => setShowAbout(true)} className="px-2 md:px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors flex items-center gap-2"><Icon name="info" size={18} /><span className="hidden md:inline text-sm font-bold">關於 TONY 老師</span></button>
+                            <button onClick={() => setShowSetup(!showSetup)} className={`px-3 md:px-4 py-2 rounded-lg flex items-center gap-2 transition-colors ${showSetup ? 'bg-amber-600 text-white' : 'bg-white/10 hover:bg-white/20 text-white'}`}><Icon name="settings" size={18} /><span className="hidden md:inline text-sm font-bold">{showSetup ? '開始生成' : '修改店家資料'}</span></button>
+                        </div>
+                    </header>
+
+                    {showAbout && <AboutModal onClose={() => setShowAbout(false)} />}
+                    
+                    <div className="flex flex-1 overflow-hidden relative">
+                        <aside className="w-64 bg-white border-r border-stone-200 overflow-y-hidden flex-shrink-0 hidden md:block relative"><SidebarContent /></aside>
+                        
+                        <main className="flex-1 flex flex-col md:flex-row overflow-hidden relative w-full">
+                            {showSetup ? (
+                                <div className="flex-1 overflow-y-auto p-4 md:p-10 bg-stone-50">
+                                    <div className="max-w-4xl mx-auto bg-white rounded-2xl shadow-sm border border-stone-200 p-6 md:p-8">
+                                        <h2 className="text-xl md:text-2xl font-bold flex items-center gap-2 mb-2 text-stone-800"><span className="bg-amber-100 text-amber-700 w-8 h-8 rounded-full flex items-center justify-center text-sm">1</span>建立漢方精準品牌資料庫</h2>
+                                        
+                                        <div className="bg-stone-100 p-4 rounded-xl border border-stone-200 mb-8">
+                                            <div className="flex items-center gap-2 mb-3 font-bold text-stone-800 text-sm"><Icon name="library" size={18} /><span>14 家旗艦 Pro 級示範店家</span></div>
+                                            <div className="flex flex-wrap gap-2">
+                                                <button onClick={() => { setFormData(EMPTY_DATA); setCurrentId(null); }} className="px-3 py-1.5 bg-white text-stone-700 rounded-lg text-xs font-bold hover:bg-stone-200 border border-stone-300 flex items-center shadow-sm"><Icon name="plus" size={12} className="mr-1"/>新增空白</button>
+                                                {Object.keys(EXAMPLES).map((key, idx) => (
+                                                    <button key={`ex-${key}`} onClick={() => fillExample(key)} className="px-3 py-1.5 bg-amber-50 text-amber-800 rounded-lg text-xs hover:bg-amber-100 border border-amber-200 font-bold">{EXAMPLES[key].brandName.split(' ')[0]}</button>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        <div className="mb-8 p-5 bg-gradient-to-r from-stone-100 to-amber-50 rounded-xl border border-amber-100 shadow-sm relative overflow-hidden">
+                                            <div className="absolute -right-4 -top-4 opacity-10 pointer-events-none"><Icon name="bot" size={100} /></div>
+                                            <div className="flex items-center gap-2 mb-3 relative z-10 font-bold text-amber-900"><Icon name="sparkles" size={20} /><h3>AI 智能聯網採集 (精準模式)</h3></div>
+                                            
+                                            {apiKey && (
+                                                <div className="bg-white/80 backdrop-blur-sm p-4 rounded-xl border border-amber-300 mb-4 animate-fadeIn shadow-inner">
+                                                    <p className="text-xs text-amber-950 leading-relaxed font-black flex items-center gap-2">
+                                                        <Icon name="zap" size={16} className="text-amber-600 animate-pulse"/>
+                                                        ✨ 專業提示：偵測到 Pro 權限！載入示範店家後，建議點擊下方「執行精準採集」，讓 AI 透過最新網路數據更新品牌魂，取代靜態資料。
+                                                    </p>
+                                                </div>
+                                            )}
+
+                                            <div className="p-4 bg-white rounded-xl border border-amber-100 shadow-sm relative z-10 mb-4 text-stone-800">
+                                                <label className="text-xs font-bold text-stone-700 block mb-2">Gemini API Key (已安全儲存於您的瀏覽器)</label>
+                                                <input type="password" value={apiKey} onChange={handleApiKeyChange} placeholder="貼上 AIzaSy 開頭的金鑰..." className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none text-sm font-mono" />
+                                            </div>
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 relative z-10">
+                                                <div><label className="block text-xs font-bold text-amber-900 mb-1">精確店名</label><input type="text" value={searchName} onChange={e => setSearchName(e.target.value)} placeholder="例如：惟元國際藥業" className="w-full px-3 py-2 border border-amber-200 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none text-sm shadow-inner" /></div>
+                                                <div className="flex flex-col justify-end">
+                                                    <button onClick={handleAiAutoFill} disabled={isSearching} className="w-full bg-stone-800 hover:bg-stone-900 text-white px-5 py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all disabled:bg-stone-500 active:scale-95 shadow-md">
+                                                        {isSearching ? <Icon name="loader" className="animate-spin" size={16} /> : <Icon name="search" size={16} />}
+                                                        <span>{isSearching ? '大數據深度採集中...' : '執行精準採集 (取代靜態資料)'}</span>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            {searchError && <div className="text-xs text-red-600 mt-2 bg-red-50 p-2 rounded-md font-bold">{searchError}</div>}
+                                        </div>
+
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-stone-700">
+                                            <div className="md:col-span-1"><label className="block text-xs font-bold mb-1">品牌名稱</label><input type="text" value={formData.brandName} onChange={(e) => setFormData({...formData, brandName: e.target.value})} className="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-600 outline-none" /></div>
+                                            <div className="md:col-span-1"><label className="block text-xs font-bold mb-1">成立時間 / 傳承代數</label><input type="text" value={formData.establishedYear} onChange={(e) => setFormData({...formData, establishedYear: e.target.value})} className="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-600 outline-none" /></div>
+                                            <div className="md:col-span-2"><label className="block text-xs font-bold mb-1">主打產品 / 服務</label><input type="text" value={formData.productName} onChange={(e) => setFormData({...formData, productName: e.target.value})} className="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-600 outline-none" /></div>
+                                            <div className="md:col-span-2"><label className="block text-xs font-bold mb-1">核心賣點</label><textarea value={formData.features} onChange={(e) => setFormData({...formData, features: e.target.value})} className="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-600 outline-none" rows={3} ></textarea></div>
+                                            <div className="md:col-span-2"><label className="block text-xs font-bold mb-1">核心藥材 / 炮製工藝</label><textarea value={formData.ingredients} onChange={(e) => setFormData({...formData, ingredients: e.target.value})} className="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-600 outline-none" rows={3} ></textarea></div>
+                                            <div className="md:col-span-2"><label className="block text-xs font-bold mb-1">目標受眾 (TA)</label><textarea value={formData.targetAudience} onChange={(e) => setFormData({...formData, targetAudience: e.target.value})} className="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-600 outline-none" rows={2} ></textarea></div>
+                                            <div className="md:col-span-2"><label className="block text-xs font-bold mb-1">調理時機 / 使用情境</label><textarea value={formData.occasion} onChange={(e) => setFormData({...formData, occasion: e.target.value})} className="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-600 outline-none" rows={2}></textarea></div>
+                                            <div className="md:col-span-1"><label className="block text-xs font-bold mb-1">價格與方案</label><input type="text" value={formData.priceSpec} onChange={(e) => setFormData({...formData, priceSpec: e.target.value})} className="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-600 outline-none" /></div>
+                                            <div className="md:col-span-1"><label className="block text-xs font-bold mb-1">品牌語氣</label><input type="text" value={formData.tone} onChange={(e) => setFormData({...formData, tone: e.target.value})} className="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-600 outline-none" /></div>
+                                            <div className="md:col-span-1"><label className="block text-xs font-bold mb-1">禁用詞</label><input type="text" value={formData.forbiddenWords} onChange={(e) => setFormData({...formData, forbiddenWords: e.target.value})} className="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-600 outline-none" /></div>
+                                            <div className="md:col-span-1"><label className="block text-xs font-bold mb-1">行動呼籲</label><input type="text" value={formData.cta} onChange={(e) => setFormData({...formData, cta: e.target.value})} className="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-amber-600 outline-none" /></div>
+                                        </div>
+                                        <div className="mt-8 flex justify-end"><button onClick={() => saveToDatabase(false)} className="w-full md:w-auto bg-stone-800 hover:bg-stone-900 text-white px-10 py-4 rounded-xl font-bold text-lg shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 transform active:scale-95"><Icon name="save" size={20} />儲存並開始生成</button></div>
+                                    </div>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-stone-50 border-r border-stone-200">
+                                        <div className="max-w-2xl mx-auto">
+                                            <div className="bg-amber-50 border border-amber-100 rounded-xl p-4 mb-6 flex gap-4 items-start shadow-sm text-stone-800"><div className="w-12 h-12 bg-white rounded-full flex items-center justify-center flex-shrink-0 shadow-sm border border-amber-100 text-2xl">👨‍🏫</div><div><h4 className="font-bold text-amber-900 text-sm mb-1">TONY 老師的 Coach Mode</h4><p className="text-amber-800 text-sm leading-relaxed">{getCoachTipText(activeTaskId, modules)}</p></div></div>
+                                            <div className="bg-white rounded-xl shadow-sm border border-stone-200 p-6 mb-6">
+                                                <div className="flex items-center gap-3 mb-4 font-bold text-stone-800"><div className="p-2 bg-amber-100 text-amber-700 rounded-lg"><Icon name={activeTask?.iconName || 'file-text'} size={20} /></div><h2 className="text-xl">{activeTask?.title || "任務項目"}</h2>{modules !== DEFAULT_MODULES && (<span className="ml-2 text-[10px] bg-amber-600 text-white px-2 py-0.5 rounded-full font-bold">Pro 客製版</span>)}</div>
+                                                <div className="space-y-4">
+                                                    <div className="p-4 bg-stone-50 rounded-lg border border-stone-100 text-stone-800"><div className="flex justify-between items-center mb-3"><h4 className="text-xs font-bold text-stone-400 uppercase">品牌當前數據狀態</h4><span className="text-xs px-2 py-1 bg-green-100 text-green-700 rounded-full flex items-center gap-1 font-bold"><Icon name="check-circle" size={10} /> 旗艦版數據同步</span></div><div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm"><div><span className="text-stone-500 font-medium">品牌：</span> <span className="font-bold text-stone-800">{formData.brandName || "未填寫"}</span></div><div><span className="text-stone-500 font-medium">主打：</span> <span className="font-bold text-stone-800">{formData.productName || "未填寫"}</span></div></div><button onClick={() => setShowSetup(true)} className="text-xs text-amber-700 mt-3 hover:underline font-bold flex items-center gap-1"><Icon name="edit-3" size={12}/> 返回優化品牌資料</button></div>
+                                                    <p className="text-sm text-stone-600 leading-relaxed font-medium">Gemini Pro 已根據聯網採集的靈魂資料，為您生成專屬指令。請點擊右側複製。</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="w-full md:w-1/2 lg:w-[45%] bg-stone-900 text-stone-100 flex flex-col h-[50vh] md:h-auto border-l border-stone-700 shadow-inner">
+                                        <div className="p-4 border-b border-stone-700 flex justify-between items-center bg-stone-800"><div className="flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></div><span className="font-mono text-sm font-bold text-amber-400">Gemini Pro Prompt Generator</span></div><button onClick={handleCopy} className={`text-xs px-3 py-1.5 rounded-md flex items-center gap-1.5 transition-all font-bold ${isCopied ? 'bg-green-600 text-white' : 'bg-amber-600 hover:bg-amber-700 text-white'}`}><Icon name={isCopied ? "check-circle" : "copy"} size={14} />{isCopied ? '已複製' : '複製指令'}</button></div>
+                                        <div className="flex-1 overflow-y-auto p-6 font-mono text-sm leading-relaxed text-stone-300 relative group custom-scrollbar">{generatedPrompt ? (<div className="whitespace-pre-wrap">{generatedPrompt}</div>) : (<div className="h-full flex flex-col items-center justify-center text-stone-500 opacity-50"><Icon name="sparkles" size={48} className="mb-4" /><p>請先填寫左側資料...</p></div>)}</div>
+                                    </div>
+                                </>
+                            )}
+                        </main>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
